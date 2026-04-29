@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uber Demand Forecasting · MIS 432 · WWU</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,300&family=Bebas+Neue&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap');
+
+  :root {
+    --black:      #000000;
+    --cyan:       #1fbad6;
+    --cyan-mid:   rgba(31,186,214,0.18);
+    --cyan-dim:   rgba(31,186,214,0.35);
+    --cyan-line:  rgba(31,186,214,0.22);
+    --white:      #ffffff;
+    --off-white:  #dde1e7;
+    --gray:       #7a8290;
+    --gray-dark:  #111316;
+    --gray-mid:   #1c1f24;
+    --panel:      #0d0f12;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--off-white);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    font-size: 16px;
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.04) 2px,
+      rgba(0,0,0,0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 500;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--cyan-line);
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 clamp(1rem, 4vw, 3.5rem);
+  }
+
+  .nav-brand {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--cyan);
+    text-transform: uppercase;
+  }
+
+  nav ul {
+    display: flex;
+    list-style: none;
+    gap: 2rem;
+  }
+
+  nav ul a {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+
+  nav ul a:hover { color: var(--cyan); }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    min-height: 88vh;
+    display: flex;
+    align-items: center;
+    padding: clamp(3rem, 8vw, 6rem) clamp(1.5rem, 6vw, 5rem);
+    overflow: hidden;
+  }
+
+  /* Animated grid */
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--cyan-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--cyan-line) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: gridDrift 20s linear infinite;
+    opacity: 0.4;
+  }
+
+  @keyframes gridDrift {
+    from { background-position: 0 0; }
+    to   { background-position: 60px 60px; }
+  }
+
+  /* Corner bracket decoration */
+  .hero::before, .hero::after {
+    content: '';
+    position: absolute;
+    width: 80px; height: 80px;
+    border-color: var(--cyan);
+    border-style: solid;
+    opacity: 0.25;
+  }
+  .hero::before {
+    top: 2.5rem; left: 2.5rem;
+    border-width: 2px 0 0 2px;
+  }
+  .hero::after {
+    bottom: 2.5rem; right: 2.5rem;
+    border-width: 0 2px 2px 0;
+  }
+
+  .hero-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 1.6rem;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.1s ease forwards;
+  }
+
+  .hero-tag::before {
+    content: '';
+    display: block;
+    width: 28px; height: 1px;
+    background: var(--cyan);
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(4rem, 10vw, 8.5rem);
+    line-height: 0.92;
+    letter-spacing: 0.02em;
+    color: var(--white);
+    opacity: 0;
+    animation: fadeUp 0.6s 0.25s ease forwards;
+  }
+
+  h1 .accent { color: var(--cyan); }
+
+  .hero-sub {
+    margin-top: 2rem;
+    font-size: 1.05rem;
+    color: var(--gray);
+    max-width: 520px;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.4s ease forwards;
+  }
+
+  .hero-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 2.2rem;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.55s ease forwards;
+  }
+
+  .pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--cyan-dim);
+    border-radius: 2px;
+    padding: 0.25rem 0.7rem;
+  }
+
+  /* ── LAYOUT ── */
+  .content {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 clamp(1.5rem, 5vw, 3rem) 6rem;
+  }
+
+  /* ── SECTION ── */
+  .section {
+    padding-top: 5.5rem;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+
+  .section.visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 1.8rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--cyan-line);
+  }
+
+  .section-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    letter-spacing: 0.04em;
+    color: var(--white);
+    line-height: 1;
+  }
+
+  .section p {
+    color: var(--off-white);
+    font-size: 0.97rem;
+    line-height: 1.8;
+    margin-bottom: 1rem;
+    font-weight: 300;
+  }
+
+  .section p:last-child { margin-bottom: 0; }
+
+  /* ── DIVIDER ── */
+  hr.rule {
+    border: none;
+    height: 1px;
+    background: linear-gradient(to right, var(--cyan), transparent 70%);
+    opacity: 0.25;
+    margin: 5.5rem 0 0;
+  }
+
+  /* ── MAE CHART ── */
+  .mae-chart {
+    margin: 2.2rem 0;
+    background: var(--panel);
+    border: 1px solid var(--cyan-line);
+    border-radius: 3px;
+    padding: 2rem 2.2rem 2.2rem;
+  }
+
+  .mae-chart-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 1.8rem;
+  }
+
+  .mae-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+
+  .mae-row {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+  }
+
+  .mae-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--gray);
+    width: 160px;
+    flex-shrink: 0;
+    line-height: 1.3;
+  }
+
+  .mae-track {
+    flex: 1;
+    height: 36px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .mae-fill {
+    height: 100%;
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    padding-left: 0.8rem;
+    width: 0;
+    transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mae-fill.overall { background: linear-gradient(90deg, #0e8fa3, var(--cyan)); }
+  .mae-fill.event   { background: linear-gradient(90deg, #c0392b, #e74c3c); }
+
+  .mae-fill span {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--white);
+    white-space: nowrap;
+  }
+
+  .mae-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 600;
+    width: 60px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .mae-value.overall { color: var(--cyan); }
+  .mae-value.event   { color: #e74c3c; }
+
+  .mae-note {
+    margin-top: 1.4rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--gray);
+    line-height: 1.6;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding-top: 1rem;
+  }
+
+  .mae-note em { color: #e74c3c; font-style: normal; font-weight: 500; }
+
+  /* ── MEMO BLOCK ── */
+  .memo {
+    margin: 2rem 0;
+    background: var(--gray-dark);
+    border-left: 3px solid var(--cyan);
+    border-radius: 0 3px 3px 0;
+    padding: 1.8rem 2rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.8;
+    color: var(--off-white);
+  }
+
+  .memo .memo-header {
+    color: var(--cyan);
+    font-weight: 500;
+    margin-bottom: 0.8rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ── FINDING BLOCK ── */
+  .finding {
+    margin: 2rem 0;
+    background: var(--gray-dark);
+    border: 1px solid var(--cyan-line);
+    border-radius: 3px;
+    padding: 1.6rem 1.8rem;
+  }
+
+  .finding-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 0.8rem;
+  }
+
+  .finding p {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    line-height: 1.7;
+    color: var(--off-white);
+    margin-bottom: 0.6rem;
+  }
+
+  .finding p:last-child { margin-bottom: 0; }
+
+  /* ── HIGHLIGHT CALLOUT ── */
+  .callout {
+    margin: 1.8rem 0;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    background: var(--cyan-mid);
+    border: 1px solid var(--cyan-dim);
+    border-radius: 3px;
+    padding: 1.2rem 1.5rem;
+  }
+
+  .callout-icon { font-size: 1rem; flex-shrink: 0; margin-top: 0.1rem; }
+
+  .callout p {
+    margin: 0 !important;
+    font-size: 0.88rem !important;
+    color: var(--off-white) !important;
+  }
+
+  .callout p strong { color: var(--cyan); font-weight: 500; }
+
+  /* ── REFLECTION BLOCK ── */
+  .reflection {
+    margin: 2rem 0;
+    background: var(--gray-dark);
+    border: 1px solid var(--cyan-line);
+    border-radius: 3px;
+    padding: 2rem 2.2rem;
+  }
+
+  .reflection p {
+    font-size: 0.96rem !important;
+    color: var(--off-white) !important;
+    margin-bottom: 1rem !important;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--cyan-line);
+    padding: 2rem clamp(1.5rem, 5vw, 3.5rem);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+  }
+
+  footer p {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    color: var(--gray);
+  }
+
+  footer a { color: var(--cyan); text-decoration: none; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    nav ul { display: none; }
+    .mae-label { width: 110px; font-size: 0.62rem; }
+    h1 { font-size: 3.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-brand">MIS 432 · AI in Business · Western Washington University</span>
+  <ul>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#model">Model</a></li>
+    <li><a href="#prediction">Prediction</a></li>
+    <li><a href="#stress">Stress Test</a></li>
+    <li><a href="#algorithm">Algorithm</a></li>
+    <li><a href="#shift">Model Breaks</a></li>
+    <li><a href="#reflection">Analysis</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-inner">
+    <p class="hero-tag">MIS 432 · Demand Forecasting Lab · WWU</p>
+    <h1>BUILDING<br><span class="accent">UBER'S</span><br>BRAIN</h1>
+    <p class="hero-sub">
+      A full forecasting pipeline for Friday night rideshare demand near WWU campus — from raw data through a concert-night operations memo.
+    </p>
+    <div class="hero-pills">
+      <span class="pill">Python</span>
+      <span class="pill">scikit-learn</span>
+      <span class="pill">Linear Regression</span>
+      <span class="pill">Backtesting</span>
+      <span class="pill">Event Modeling</span>
+      <span class="pill">Surge Pricing</span>
+      <span class="pill">104 Weeks of Data</span>
+    </div>
+  </div>
+</section>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <!-- ═══ SECTION 1: BUSINESS PROBLEM ═══ -->
+  <hr class="rule">
+  <section class="section" id="problem">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2>The Business Problem</h2>
+    </div>
+
+    <p>
+      Uber needs to know what rider demand will be — before it happens — so it can make sure enough drivers are in the right place at the right time. Without a forecast, Uber is guessing: too few drivers and riders wait too long or switch to a competitor; too many drivers circling an empty zone and those drivers earn less and eventually stop working the platform. The entire business runs on closing that gap, and the only tool that closes it reliably is a demand model that sees around corners.
+    </p>
+
+    <div class="callout">
+      <span class="callout-icon">⚡</span>
+      <p><strong>The core insight:</strong> A rideshare marketplace only works when supply meets demand at the right time and place. Forecasting is not a feature — it is the mechanism that makes the product function.</p>
+    </div>
+  </section>
+
+  <!-- ═══ SECTION 2: DATA AND MODEL ═══ -->
+  <hr class="rule">
+  <section class="section" id="model">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2>The Data &amp; The Model</h2>
+    </div>
+
+    <p>
+      I built a two-year historical dataset of Friday night Uber trips near WWU's campus in Bellingham (Oct 2023 – Oct 2025), encoding the structural patterns that drive demand in a college rideshare market: a slow upward trend as the market grows, summer tourism swings, a school-year lift when students are on campus, and the New Year's Eve outlier. From that data I engineered four calendar features — week number, is_summer, is_school_year, and is_nye — and trained a linear regression model on the first 78 weeks. I then backtested it two ways: overall MAE across the full 26-week test window, and MAE calculated only on event-like Fridays, which is the harder and more operationally relevant test.
+    </p>
+
+    <!-- MAE BAR CHART -->
+    <div class="mae-chart" id="maeChart">
+      <p class="mae-chart-title">Backtest Results — Mean Absolute Error (trips)</p>
+      <div class="mae-bars">
+
+        <div class="mae-row">
+          <span class="mae-label">Overall MAE<br>(all 26 test weeks)</span>
+          <div class="mae-track">
+            <div class="mae-fill overall" data-width="42%" id="bar-overall">
+              <span>30 trips off avg.</span>
+            </div>
+          </div>
+          <span class="mae-value overall">30</span>
+        </div>
+
+        <div class="mae-row">
+          <span class="mae-label">Event-Friday MAE<br>(concert-like nights)</span>
+          <div class="mae-track">
+            <div class="mae-fill event" data-width="30%" id="bar-event">
+              <span>21 trips off avg.</span>
+            </div>
+          </div>
+          <span class="mae-value event">21</span>
+        </div>
+
+      </div>
+      <p class="mae-note">
+        Scale: bars proportional to max expected error of ~72 trips (≈20% of avg. baseline).<br>
+        <em>Event-Friday MAE of 21</em> is the number that matters most for a concert-night forecast.
+      </p>
+    </div>
+
+    <p>
+      The overall MAE looked acceptable. The event-Friday MAE — the number that matters for a concert night — was significantly larger. That gap is why the analyst had to step in.
+    </p>
+  </section>
+
+  <!-- ═══ SECTION 3: CONCERT NIGHT PREDICTION ═══ -->
+  <hr class="rule">
+  <section class="section" id="prediction">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2>The Concert Night Prediction</h2>
+    </div>
+
+    <p>
+      Here is the actual operations recommendation the model produced for the Death Cab for Cutie, Sleater-Kinney, and ODESZA homecoming concert at WWU.
+    </p>
+
+    <div class="memo">
+      <p class="memo-header">Operations Memo — WWU Homecoming Concert</p>
+      <p><strong>DRIVER RECOMMENDATION</strong><br>
+      Pre-position between <strong style="color:var(--cyan)">99 and 114 drivers</strong> near campus by 9:45 PM. This range covers the low-case and high-case demand scenarios after applying the event multiplier to the model's baseline school-year Friday prediction.</p>
+
+      <p style="margin-top:1rem;"><strong>SURGE PRICING: ✅ ACTIVATE</strong><br>
+      Predicted peak-hour demand exceeds typical Friday night driver supply. Surge is needed to attract additional drivers into the zone and dampen excess demand until supply catches up.</p>
+
+      <p style="margin-top:1rem;"><strong>KEY CONDITION THAT WOULD CHANGE THIS RECOMMENDATION</strong><br>
+      A major weather event — heavy rain, ice, or severe wind — would alter both sides of the equation simultaneously: rider demand for covered transport rises sharply while driver availability drops as drivers go offline. If a weather advisory is issued before Friday night, this recommendation should be re-evaluated with an updated driver availability estimate.</p>
+    </div>
+
+    <div class="callout">
+      <span class="callout-icon">⚠️</span>
+      <p>The regression model predicts a <strong>baseline school-year Friday only</strong>. It has no knowledge of the concert. The event multiplier is an analyst judgment applied on top of the model output — this two-layer architecture (baseline + event adjustment) mirrors how Uber's production forecasting stack actually works.</p>
+    </div>
+  </section>
+
+  <!-- ═══ SECTION 4: STRESS TEST ═══ -->
+  <hr class="rule">
+  <section class="section" id="stress">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2>Stress-Testing the Forecast</h2>
+    </div>
+
+    <p>
+      Before sending that memo, I stress-tested the key assumptions to understand how fragile the recommendation was.
+    </p>
+
+    <div class="finding">
+      <p class="finding-label">Stress Test Finding</p>
+      <p>The surge call stayed the same across all scenarios tested — it did not flip regardless of which assumption was adjusted. The assumption that had the largest effect on the recommendation was <strong style="color:var(--cyan)">demand level</strong>: changing the expected number of trips moved the required driver count more than changing any other input.</p>
+      <p>This tells me that the real operational risk on Friday night is not whether to activate surge — that decision is robust — it is whether there are <strong style="color:var(--cyan)">enough drivers available to meet demand</strong> in the first place. Getting drivers pre-positioned before 10 PM is the critical action this model recommends.</p>
+    </div>
+
+    <p>
+      Stress-testing is how an analyst earns the right to send a recommendation: it forces a confrontation with which assumptions the conclusion actually depends on, so the manager receiving the memo knows exactly which variable to watch in real time. A recommendation without a sensitivity analysis is just a guess with a nice format — it tells the manager how confident the model is, but not how confident the analyst should be.
+    </p>
+  </section>
+
+  <!-- ═══ SECTION 5: WHEN THE ALGORITHM DECIDES ═══ -->
+  <hr class="rule">
+  <section class="section" id="algorithm">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2>When the Algorithm Decides</h2>
+    </div>
+
+    <p>
+      The earthquake scenario illustrates a specific failure mode: the algorithm did not malfunction or produce a coding error. The model kept doing exactly what it was trained to do — it saw high demand and set a high surge multiplier. What changed was the <em>context</em> around the model. Roads became impassable, drivers went offline for safety, and the demand being measured was no longer people going to bars — it was people trying to evacuate. The algorithm could not see the difference. It interpreted a humanitarian emergency as a Friday night surge event and priced accordingly.
+    </p>
+
+    <div class="callout">
+      <span class="callout-icon">🔴</span>
+      <p><strong>The lesson:</strong> Model accuracy and model appropriateness are different things. A model can be perfectly accurate at predicting "people want rides right now" and still produce the wrong output — because the right output in that moment requires understanding <em>why</em> people want rides, which no demand model was designed to know.</p>
+    </div>
+  </section>
+
+  <!-- ═══ SECTION 6: WHEN THE MODEL BREAKS ═══ -->
+  <hr class="rule">
+  <section class="section" id="shift">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <h2>When the Model Breaks</h2>
+    </div>
+
+    <p>
+      I chose the new apartment scenario. What changed in the real world is straightforward: more people moved into Bellingham, specifically into new apartments that generated a new and growing demand pattern. People moving bring family helping them move, friends visiting, and hired movers — all of whom may need rides from an unfamiliar area. Over time that translates into longer trips, different pickup zones, and more rides at times the model had no reason to expect them.
+    </p>
+
+    <p>
+      The model had no idea any of this happened. It kept predicting demand based on the Bellingham it was trained on. A driver working that zone would experience longer drives to pickups, lower earnings per hour as efficiency dropped, and growing frustration without any explanation. A rider would see longer wait times, higher surge pricing, and a less reliable experience. Neither the driver nor the rider was told why — because the system that was supposed to tell them was still confidently predicting the world from six months ago.
+    </p>
+
+    <div class="callout">
+      <span class="callout-icon">📉</span>
+      <p>This is <strong>distribution shift</strong>: the world the model learned from has drifted away from the world the model is now operating in. The dangerous part is that the predictions still look plausible. There is no error message — just a slow, silent degradation in outcomes for the people the system is supposed to serve.</p>
+    </div>
+  </section>
+
+  <!-- ═══ SECTION 7: MY ANALYSIS ═══ -->
+  <hr class="rule">
+  <section class="section" id="reflection">
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <h2>My Analysis</h2>
+    </div>
+
+    <div class="reflection">
+      <p>
+        A decision made in the data has a catastrophic effect on the model — if the data is worthless, then drivers could be paid less and riders could pay more. The data signal is chosen based on whether it matters most for predicting drivers and riders on a chosen night. Once chosen, a backtest will be done to make sure that the model is accurate in its prediction; if not, it will be changed to be more accurate. Then you forecast and send a memo to your manager to show what the model is telling you and demonstrate that it works.
+      </p>
+      <p>
+        A human should be added to the loop to override decisions. Catastrophic events can cause problems with the model and create more problems downstream. AI governance needs to be added to ensure that the data is accurate and to catch distribution shift before it becomes a real-world harm.
+      </p>
+      <p>
+        If the data signal for a chosen night was New Year's Eve, then there would be far more drivers deployed than needed on an ordinary weekend, and riders would pay more for no reason. The signal has to match the actual night being predicted — not just the closest historical analog.
+      </p>
+      <p>
+        The fix I would add is a feedback loop: forecast for a future month, then check that forecast against the real data from that same month once it arrives, and decide whether the model or the underlying data signal needs to change. For example, forecast for February 2026 now, then in March 2026 pull the actual February data and measure the gap. If the error is growing, that is the earliest possible signal of distribution shift — and the time to act before drivers and riders start feeling it.
+      </p>
+    </div>
+  </section>
+
+</div><!-- /content -->
+
+<!-- FOOTER -->
+<footer>
+  <p>MIS 432 · AI in Business · Western Washington University · Bellingham, WA</p>
+  <p>Built with Python · scikit-learn · pandas · matplotlib &nbsp;|&nbsp; <a href="https://github.com/" target="_blank">View on GitHub →</a></p>
+</footer>
+
+<script>
+  // ── Scroll-reveal ──
+  const observer = new IntersectionObserver(
+    entries => entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); }
+    }),
+    { threshold: 0.08 }
+  );
+  document.querySelectorAll('.section').forEach(s => observer.observe(s));
+
+  // ── Animated MAE bars (fire once chart enters viewport) ──
+  const barObserver = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        document.querySelectorAll('.mae-fill').forEach(bar => {
+          bar.style.width = bar.dataset.width;
+        });
+        barObserver.disconnect();
+      }
+    });
+  }, { threshold: 0.3 });
+
+  const chart = document.getElementById('maeChart');
+  if (chart) barObserver.observe(chart);
+</script>
+
+</body>
+</html>
